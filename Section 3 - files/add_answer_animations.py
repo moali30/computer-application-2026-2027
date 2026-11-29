@@ -3,7 +3,9 @@
 For each question, a green highlight is drawn over the correct option's pill and
 fades in on the next click (question 1 on the first click, then 2, ...).
 Run it after fix_rtl_pptx.py:
-    python3 add_answer_animations.py "<in>.pptx" "<out>.pptx"
+    python3 add_answer_animations.py "<in>.pptx" "<out>.pptx" [ar|en]
+The question-number badges sit on the right in the Arabic deck and on the left
+in the English one; the last argument (default ar) says which.
 """
 import re, sys, zipfile
 
@@ -47,9 +49,10 @@ def click_fade(ids, spid):
             f'</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>')
 
 
-def add(x, letters):
+def add(x, letters, lang='ar'):
     sh = shapes(x)
-    badges = sorted([s for s in sh if s['g'] == 'roundRect' and s['t'].isdigit() and s['x'] > 10000000], key=lambda s: s['y'])
+    side = (lambda s: s['x'] > 10000000) if lang == 'ar' else (lambda s: s['x'] < 1000000)
+    badges = sorted([s for s in sh if s['g'] == 'roundRect' and s['t'].isdigit() and side(s)], key=lambda s: s['y'])
     pills = [s for s in sh if s['g'] == 'roundRect' and s['t'] == '']
     nid = max(int(i) for i in re.findall(r'<p:cNvPr id="(\d+)"', x)) + 1
     new, pars, blds, tid = [], [], [], 3
@@ -79,13 +82,14 @@ def add(x, letters):
 
 
 src, dst = sys.argv[1], sys.argv[2]
+lang = sys.argv[3] if len(sys.argv) > 3 else 'ar'
 zin = zipfile.ZipFile(src)
 zout = zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED)
 for item in zin.infolist():
     data = zin.read(item.filename)
     m = re.match(r'ppt/slides/slide(\d+)\.xml$', item.filename)
     if m and int(m[1]) in ANSWERS:
-        data = add(data.decode('utf-8'), ANSWERS[int(m[1])]).encode('utf-8')
+        data = add(data.decode('utf-8'), ANSWERS[int(m[1])], lang).encode('utf-8')
         print('slide', m[1], 'answers', ANSWERS[int(m[1])])
     zout.writestr(item, data)
 zout.close()
